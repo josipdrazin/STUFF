@@ -3,6 +3,8 @@
 A collection of lightweight desktop tools, editor plugins, file-management utilities, and cross-language ports built in **Python** and **PowerShell**.
 
 ---
+[![Offline documentation viewer - Notepad++ plugin](https://img.youtube.com/vi/nJzp9j0UB64/maxresdefault.jpg)](https://youtu.be/nJzp9j0UB64)
+---
 
 ## Featured Projects
 

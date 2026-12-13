@@ -9,5 +9,9 @@
 	{
 		"type": "MovingPlatformFeature",
 		"enabled": true
+	},
+	{
+		"type": "FoodSpriteFeature",
+		"enabled": true
 	}
 ]

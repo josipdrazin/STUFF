@@ -1,23 +1,12 @@
+
 using namespace System.Collections.Generic
 using namespace System.Windows.Forms
 using namespace System.Drawing
 
-
-function GotoTop {}  #just a go to top feature and some bookmarks
-# edit:bounceball.psm1~class%20CanvasGradient			# edit:bounceball.psm1~class%20EnergyManager	
-# edit:bounceball.psm1~class%20Canvas2D				# edit:bounceball.psm1~class%20CollectibleManager
-# edit:bounceball.psm1~class%20Feature				# edit:bounceball.psm1~class%20UI
-# edit:bounceball.psm1~class%20Background			# edit:bounceball.psm1~class%20Ball	
-# edit:bounceball.psm1~class%20CameraSystem			# edit:bounceball.psm1~class%20Platform	
-# edit:bounceball.psm1~class%20TimeManager			# edit:bounceball.psm1~class%20Collectible	
-# edit:bounceball.psm1~class%20ScoreManager			# edit:bounceball.psm1~class%20StartScreen	
-# edit:bounceball.psm1~class%20PlatformManager			# edit:bounceball.psm1~class%20Game	
-# edit:bounceball.psm1~class%20InputManager			
-
-
 Add-Type -AssemblyName System.Windows.Forms
 Add-Type -AssemblyName System.Drawing
-Add-Type -AssemblyName PresentationCore
+Add-Type -AssemblyName PresentationCore		
+
 
 $script:GRAVITY 			= 0.6
 $script:BALL_RADIUS 			= 6
@@ -38,9 +27,6 @@ $script:CAMERA_TRIGGER_RATIO 		= 1 / 3
 $script:PLATFORM_CLEANUP_OFFSET 	= 100
 $script:COLLECTIBLE_CLEANUP_OFFSET 	= 50
 $script:GAME_OVER_OFFSET 		= 200
-$script:STAR_COUNT 			= 100
-$script:SPACE_HEIGHT 			= 9000
-$script:PLANET_HEIGHT 			= 15000
 $script:UI_FONT 			= "20px Arial"
 $script:UI_BIG_FONT 			= "48px Arial"
 $script:ENERGY_BAR_WIDTH 		= 200
@@ -82,6 +68,7 @@ function Get-WebpAsDrawingImage {
 	}
 }
 
+# BOOKMARK: class CanvasGradient 
 class CanvasGradient {
 	[double]$x0; [double]$y0; [double]$x1; [double]$y1
 	[List[object]]$stops
@@ -96,6 +83,7 @@ class CanvasGradient {
 	}
 }
 
+# BOOKMARK: class Canvas2D 
 class Canvas2D {
 	[Graphics]				$g
 	[object]				$fillStyle	= "#000000"
@@ -197,6 +185,7 @@ class Canvas2D {
 	}
 }
 
+# BOOKMARK: class Feature 
 class Feature {
 	[object]				$game
 	[hashtable]				$config
@@ -219,7 +208,7 @@ class Feature {
 	[void] draw() {}
 }
 
-
+# BOOKMARK: class Background 
 class Background {
 	[object]				$game
 	[double]				$offsetY
@@ -287,15 +276,16 @@ class Background {
 	}
 }
 
+# BOOKMARK: class CameraSystem 
 class CameraSystem {
 	[object]				$game
 	[double]				$y
 	[double]				$smoothFactor
 
 	CameraSystem([object]$game) {
-		$this.game = $game
-		$this.y = $game.canvas.ClientSize.Height/10
-		$this.smoothFactor = 100
+		$this.game 		= $game
+		$this.y 		= $game.canvas.ClientSize.Height/10
+		$this.smoothFactor 	= 100
   	}
 
 	[void] update($delta) {
@@ -321,6 +311,7 @@ class CameraSystem {
 }
 
 
+# BOOKMARK: class TimeManager 
 class TimeManager {
 	[object]				$game
 	[System.Diagnostics.Stopwatch]		$stopwatch
@@ -379,35 +370,128 @@ class TimeManager {
 	}
 }
 
+# BOOKMARK: class ScoreManager 
 class ScoreManager {
 	[object]				$game
-	[uint16]				$score
-	[uint16]				$highscore
+	[int]					$score
+	[int]					$highscore
 	[string]				$username
 	[string]				$game_id
+	[string]				$savePath
+	[System.Collections.Generic.List[object]]$leaderboard
 
 	ScoreManager([object]$game) {
-		$this.game 	= $game
-		$this.score 	= 0
-		$this.highscore = 0
-		$this.username 	= "guest"
-		$this.game_id 	= "bounce_ball_climber"
+		$this.game 		= $game
+		$this.score 		= 0
+		$this.highscore 	= 0
+		$this.username 		= if ($env:USERNAME) { $env:USERNAME } else { "guest" }
+		$this.game_id 		= "bounce_ball_climber"
+		$this.savePath  	= Join-Path $PSScriptRoot "highscore.json"
+		$this.leaderboard 	= [System.Collections.Generic.List[object]]::new()
 	}
 
 	[void] add($amount) {
-		$this.score += $amount;
+		$this.score += $amount
+		if ($this.score -gt $this.highscore) {
+			$this.highscore = $this.score
+		}
 	}
 
 	[void] reset() {
-		$this.score = 0;
+		$this.score = 0
+	}
+	
+	[void] loadData() {
+		if (Test-Path $this.savePath) {
+			try {
+				$raw = Get-Content -Path $this.savePath -Raw | ConvertFrom-Json
+				# Ensure $raw is treated as an array even if only 1 entry exists
+				foreach ($entry in @($raw)) {
+					if ($null -ne $entry.score) {
+						$this.leaderboard.Add([PSCustomObject]@{
+							username  = [string]$entry.username
+							score     = [int]$entry.score
+							elevation = [double]$entry.elevation
+							date      = [string]$entry.date
+						})
+					}
+				}
+			} catch {
+				Write-Warning "Could not read highscore.json: $_"
+			}
+		}
 	}
 
 	[void] loadHighscore() {
-		$this.highscore = $this.highscore
+		$this.leaderboard.Clear()
+		if (Test-Path $this.savePath) {
+			try {
+				$raw = Get-Content -Path $this.savePath -Raw | ConvertFrom-Json
+				Write-Host $raw
+				# Ensure $raw is treated as an array even if only 1 entry exists
+				foreach ($entry in @($raw)) {
+					if (($null -ne $entry.score)) {
+						$this.leaderboard.Add([PSCustomObject]@{
+							username  = [string]$entry.username
+							score     = [int]$entry.score
+							elevation = [double]$entry.elevation
+							date      = [string]$entry.date
+						})
+					}
+				}
+				if ($this.leaderboard.Count -gt 0) {
+					$this.highscore = ($this.leaderboard | Measure-Object -Property score -Maximum).Maximum
+				}
+			} catch {
+				Write-Warning "Could not read highscore.json: $_"
+			}
+		}
+	}
+
+	[void] saveLeaderboard() {
+		try {
+			# ConvertTo-Json needs -AsArray (PS7+) or @(...) wrapper so 1 item stays a JSON array
+			$json = ConvertTo-Json -InputObject @($this.leaderboard) -Depth 3
+			Set-Content -Path $this.savePath -Value $json -Encoding UTF8
+		} catch {
+			Write-Warning "Could not save highscore.json: $_"
+		}
 	}
 
 	[void] submitScore() {
-		Write-Host "Submitted!"
+		if ($this.score -le 0) { return }
+
+		$elevMeters = [Math]::Max(0, [Math]::Round(($this.game.elevation / 100), 2))
+		$existing = $this.leaderboard | Where-Object { $_.username -eq $this.username } | Select-Object -First 1
+
+		if ($null -ne $existing) {
+			# Only overwrite if the new score beats their previous best
+			if ($this.score -gt $existing.score) {
+				$existing.score     = $this.score
+				$existing.elevation = $elevMeters
+				$existing.date      = (Get-Date).ToString("yyyy-MM-dd HH:mm")
+			}
+		}
+		else {
+			$this.leaderboard.Add([PSCustomObject]@{
+				username  = $this.username
+				score     = $this.score
+				elevation = $elevMeters
+				date      = (Get-Date).ToString("yyyy-MM-dd HH:mm")
+			})
+		}
+
+		# Sort highest score first, keep Top 5 players
+		$top5 = $this.leaderboard | Sort-Object -Property score -Descending | Select-Object -First 5
+		$this.leaderboard.Clear()
+		foreach ($item in $top5) {
+			$this.leaderboard.Add($item)
+		}
+
+		if ($this.leaderboard.Count -gt 0) {
+			$this.highscore = $this.leaderboard[0].score
+		}
+		$this.saveLeaderboard()
 	}
 
 	[void] updateHighscoreIfNeeded() {
@@ -424,6 +508,7 @@ class ScoreManager {
 	}
 }
 
+# BOOKMARK: class PlatformManager 
 class PlatformManager {
 	[object]				$game
 	[List[Platform]]			$platforms
@@ -530,6 +615,7 @@ class PlatformManager {
 	}
 }
 
+# BOOKMARK: class InputManager 
 class InputManager {
 	[object]				$game
 	[bool]					$dragging	= $false
@@ -605,6 +691,7 @@ class InputManager {
 
 }
 
+# BOOKMARK: class EnergyManager 
 class EnergyManager {
 	[object]				$game
 	[double]				$maxEnergy
@@ -669,6 +756,7 @@ class EnergyManager {
 	}
 }
 
+# BOOKMARK: class CollectibleManager 
 class CollectibleManager {
 	[object]				$game
 	[List[Collectible]]						$collectibles
@@ -716,6 +804,7 @@ class CollectibleManager {
 	}
 }
 
+# BOOKMARK: class UI 
 class UI {
 	[object]				$game
 	[Font]					$uiFont
@@ -816,6 +905,7 @@ class UI {
 	}
 }
 
+# BOOKMARK: class Ball 
 class Ball {
 	[object]				$game
 	[double]				$x
@@ -970,6 +1060,7 @@ class Ball {
 }
 
 
+# BOOKMARK: class Platform 
 class Platform {
 	[object]				$game
 	[double]				$x
@@ -1025,6 +1116,7 @@ class Platform {
 	}
 }
 
+# BOOKMARK: class Collectible 
 class Collectible {
 	[object]				$game
 	[double]				$x
@@ -1106,6 +1198,7 @@ class Collectible {
 	}
 }
 
+# BOOKMARK: class StartScreen 
 class StartScreen {
 	[Panel]					$screenPanel
 	[Button]				$playBtn
@@ -1185,6 +1278,7 @@ class StartScreen {
 	}
 }
 
+# BOOKMARK: class Game 
 class Game {
 	[Form]					$form
 	[StartScreen]				$startScreen
@@ -1384,7 +1478,9 @@ class Game {
 	}
 
 	[void] addElevation($amount) {
-		$this.elevation = $amount
+		if ($amount -gt $this.elevation) {
+			$this.elevation = $amount
+		}
 	}
 
 	[void] loadFeatures() {
@@ -1404,7 +1500,7 @@ class Game {
 		$items = Get-Content -Path $jsonPath -Raw | ConvertFrom-Json
 		foreach ($item in $items) {
 			if (-not $item.enabled) { continue }
-
+			Write-Host $featuresDir
 			# Safely check if the subclass exists in PowerShell (returns $null if not coded yet)
 			$featureType = $item.type -as [type]
 			if ($null -eq $featureType) {
@@ -1416,6 +1512,7 @@ class Game {
 			$config = @{}
 			foreach ($prop in $item.PSObject.Properties) {
 				$config[$prop.Name] = $prop.Value
+				Write-Host $prop
 			}
 		
 			$feature = $featureType::new($this, $config)
@@ -1423,5 +1520,7 @@ class Game {
 			$this.features.Add($feature)
 			
 		}
+		Write-Host "Loaded features: $($this.features.Count)"
+		Write-Host "Loaded features: $($this.features.type)"
 	}
 }

@@ -61,3 +61,10 @@ python folder_size.py "C:\Path\To\TargetFolder"
 
 ## Notes
 * Before running scripts that modify files, always test on a sample directory or keep the generated `*- report.txt` file to enable full rollback.
+
+---
+
+## Support
+If my works helped you in any way, you can [support the project via Revolut](https://revolut.me/josipdrazin).
+
+---

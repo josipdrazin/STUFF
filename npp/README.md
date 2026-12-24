@@ -1,101 +1,97 @@
-# npp-edge-dock
+# Comment Bookmarks for Notepad++
 
-A native dockable Chromium workspace inside **Notepad++** powered by PythonScript, `wxPython`, and the Chrome DevTools Protocol (CDP)—combining **Live Browser Preview**, an **Offline HTML Documentation Viewer**, and a **Live Slideshow Builder** in a single panel.
+A native `wxPython` dockable sidebar plugin for **Notepad++** (powered by the **PythonScript** plugin) that scans open files for special `BOOKMARK:` and `SECTION:` comments, providing instant multi-word filtering, sorting, and one-click line navigation.
 
-![Preview Screenshot](preview.png)
+---
 
 ## Features
 
-### 1. Live Browser Preview
-* **Real-Time Rendering:** Live-on-type preview for HTML, SVG, Markdown, and source files.
-* **Theme Toggle:** One-click switch between Light and Dark themes.
-* **Interactive Viewport:** Full mouse scrolling, scrollbar dragging, text selection, keyboard input, and native local `<audio>` / `<video>` playback.
-* **PDF Export:** Save any previewed page directly to a clean PDF via headless Chromium.
-
-### 2. Offline HTML Documentation Viewer
-* **Fast Local Search:** `O(1)` virtual list (`wx.LC_VIRTUAL`) and background indexer capable of filtering 40,000+ local HTML reference pages (such as MDN Web Docs) with zero UI lag.
-* **In-Doc Navigation:** Click relative documentation links with full Back/Forward history and collapsible search results.
-* **Offline Sandboxing:** Blocks external `http://` / `https://` requests while permitting local `file:///` stylesheets, fonts, and assets.
-
-### 3. Live Slideshow Deck Builder
-* **Save-to-Build Workflow:** Edit `slides.json` in Notepad++ and press `Ctrl+S` to automatically compile and reload `presentation.html` (via [`html-slideshow-builder`](https://github.com)).
-* **Animations & Media:** Supports CSS keyframe animations, step-by-step bullet reveals, filmstrip galleries, ambient particle effects, and Web Audio synthesis.
-* **Handout Export:** One-click landscape PDF export for presentations.
-* **More info on [`html-slideshow-builder`](https://github.com)**
-
-### Workspace Controls
-* **Multi-Session (`+ Session`):** Spawn multiple independent browser tabs/panels side by side.
-* **Theater Mode (`⛶`):** Hide all toolbars for distraction-free viewing (`Esc` to exit).
-* **Multi-Browser Engine Support:** Automatically detects and drives Microsoft Edge, Google Chrome, Opera, or Brave with isolated temporary profiles.
+* **Multi-Language Comment Scanning:** Automatically detects `BOOKMARK:` and `SECTION:` tags across common comment styles (`//`, `#`, `<#`, `/*`, and `--`).
+* **Native Win32 Dockable Panel:** Docks directly into Notepad++'s Docking Manager (left, right, top, or bottom) via `NppDockablePanel` (`npp_dock.py`) with single-instance focus management.
+* **Live Multi-Word Search:** Filter bookmarks instantaneously by tag, line number, or description keywords.
+* **Flexible Sorting:** Sort entries by **Line Number**, **Tag (`BOOKMARK` / `SECTION`)**, or **Alphabetically**.
+* **Auto-Refresh:** Automatically rescans the active buffer whenever you switch tabs (`BUFFERACTIVATED`) or save a file (`FILESAVED`).
+* **Quick Bookmark Insertion:** Insert a properly prefixed `# BOOKMARK: ` or `// BOOKMARK: ` comment at the cursor based on the active file's extension.
+* **Run on Startup Toggle:** Enable or disable automatic sidebar launch at Notepad++ startup directly from the panel's **Preferences** menu (persisted in `comments_bookmarks_config.json`).
 
 ---
 
 ## Requirements
 
 * **Notepad++** (64-bit recommended)
-* **PythonScript** plugin for Notepad++ (with `wxPython` bundled/installed)
-* Any Chromium-based browser installed on Windows (**Microsoft Edge**, **Google Chrome**, **Opera**, or **Brave**)
-* *(Optional)* [`html-slideshow-builder`](https://github.com) for **Slideshow Deck** compilation
+* **PythonScript Plugin** for Notepad++ (Python 2.7.18 or compatible)
+* **wxPython** (`wxPython 4.0.7.post2` for Python 2.7) installed into PythonScript's `site-packages` directory:
+  ```cmd
+  python -m pip install --only-binary=:all: --platform win_amd64 --python-version 27 --abi cp27m --target "C:\path\to\Notepad++\plugins\PythonScript\Lib\site-packages" "wxPython<4.1"
+  ```
 
 ---
 
-## Installation & Usage
+## Installation
 
-1. First, make sure you have the **PythonScript** Notepad++ plugin installed by going to **Plugins → Plugins Admin... → Installed**.
+1. Copy the following files into your Notepad++ user scripts folder (`plugins\Config\PythonScript\scripts\`):
+   * `npp_dock.py` — Reusable Win32 / `wxPython` dockable panel base class.
+   * `CommentsBookmarks.py` — Main sidebar UI, scanner, and preferences logic.
+2. *(Optional)* To enable automatic startup on boot:
+   * Open **Plugins -> Python Script -> Configuration...** in Notepad++ and set **Initialisation** to **`ATSTARTUP`**.
+   * Add the following to your user `startup.py` (`plugins\Config\PythonScript\scripts\startup.py`):
+     ```python
+     import CommentsBookmarks
 
-2. Verify that `wxPython` (`wxPython 4.0.7.post2` for Python 2.7) is installed into PythonScript's `site-packages` directory by going to **Plugins → PythonScript → Show Console** and running `import wx`.
-   * If you get an `ImportError`, run this from Command Prompt (use `--platform win32` for 32-bit Notepad++):
-   ```cmd
-   python -m pip install --only-binary=:all: --platform win_amd64 --python-version 27 --abi cp27m --target "C:\path\to\Notepad++\plugins\PythonScript\Lib\site-packages" "wxPython<4.1"
-   ```
-
-3. Copy `npp_edge_dock/`, `helpers.py`, and `npp_wx.py` into your Notepad++ PythonScript `scripts` directory (either `%APPDATA%\Notepad++\plugins\Config\PythonScript\scripts\` or `<Notepad++>\plugins\Config\PythonScript\scripts\` for portable installs):
-   ```text
-   <Notepad++>\plugins\Config\PythonScript\scripts\npp_edge_dock\
-   <Notepad++>\plugins\Config\PythonScript\scripts\helpers.py
-   <Notepad++>\plugins\Config\PythonScript\scripts\npp_wx.py
-   ```
-
-4. *(Optional)* Place offline HTML documentation folders (e.g., extracted MDN docs) inside:
-   ```text
-   <Notepad++>\plugins\Config\PythonScript\docs\
-   ```
-
-5. Create a small launcher script in `<Notepad++>\plugins\Config\PythonScript\scripts\` (or add to `startup.py`) calling any of the entry points:
-   ```python
-   # -*- coding: utf-8 -*-
-   import os
-   import sys
-
-   _SCRIPTS_DIR = os.path.dirname(os.path.abspath(__file__))
-   if _SCRIPTS_DIR not in sys.path:
-       sys.path.insert(0, _SCRIPTS_DIR)
-
-   import npp_edge_dock
-
-   # Open directly into your preferred mode:
-   npp_edge_dock._open_in_mode("")      # run in default 'Live Preview' mode
-   # npp_edge_dock.show_live_preview()  # Live HTML / Markdown Preview
-   # npp_edge_dock.show_docs_viewer()   # Offline HTML Documentation Viewer
-   # npp_edge_dock.show_slide_preview() # Live Slideshow Deck Builder
-   ```
-
-6. Run your launcher script from **Plugins → PythonScript → Scripts** (or assign it to a toolbar button / keyboard shortcut in **Plugins → PythonScript → Configuration**).
-
+     if CommentsBookmarks.get_run_on_startup():
+         CommentsBookmarks.show_sidebar(delay_sec=0.5)
+     ```
+3. Restart Notepad++.
 
 ---
 
-## Architecture
+## Usage
 
-| Module | Responsibility |
-| :--- | :--- |
-| `helpers.py` | Pure-Python string, encoding, and editor utility helpers |
-| `npp_wx.py` | Win32 main-thread message pump, thread-safe `wx` timer/UI dispatchers, and native tooltip helpers |
-| `win32_dock.py` | Native Win32 dockable window registration (`NPPM_DMMREGASDCKDLG`), main-thread dispatcher, and declarative `UI_REGISTRY` |
-| `cdp_client.py` | Zero-dependency WebSocket client and headless Chromium launcher over CDP |
-| `edge_browser.py` | Frame-dropping JPEG screencast buffer and 1:1 mouse/keyboard event forwarding |
-| `unified_viewer.py` | Unified 3-mode UI (`Live Preview`, `Offline Docs`, `Slideshow Deck`), background doc indexer, and PDF exporter |
+### Supported Comment Syntax
+Add comments anywhere in your code using any supported comment prefix:
 
-## License
+```javascript
+// SECTION: Initialization
+// BOOKMARK: Setup event listeners
+```
 
-MIT
+```python
+# SECTION: Data Processing
+# BOOKMARK: Parse incoming payload
+```
+
+```powershell
+<# BOOKMARK: Validate parameters #>
+```
+
+```sql
+-- SECTION: User Queries
+```
+
+### Toolbar Controls
+* **Search Box:** Type one or more space-separated terms to filter by tag, line number, or description.
+* **Search Button:** Trigger/re-apply the current search filter.
+* **Sort Button:** Switch between **Line Number**, **Tag**, and **Alphabetical** ordering.
+* **Refresh Button:** Force a full rescan of the active document.
+* **Preferences Button:**
+  * Toggle **Run on Startup** (`comments_bookmarks_config.json`).
+  * **Force Rescan Current File**.
+  * **Insert Bookmark at Cursor**.
+  * **Copy All Bookmarks to Clipboard**.
+
+### Keyboard Shortcuts (Optional)
+You can bind `CommentsBookmarks` (to open/focus the sidebar) or a wrapper calling `CommentsBookmarks.insert_bookmark_at_cursor()` to any hotkey via:
+1. **Plugins -> Python Script -> Configuration...** -> Add script under **Menu items** -> Restart Notepad++.
+2. **Settings -> Shortcut Mapper... -> Plugin commands**.
+
+---
+
+## File Structure
+
+```text
+plugins/Config/PythonScript/scripts/
+├── npp_dock.py                      # Base class for Notepad++ Win32 dockable wx.Frames
+├── CommentsBookmarks.py             # Comment scanner, ListCtrl UI, and event listeners
+├── comments_bookmarks_config.json   # Auto-generated preferences file (run_on_startup)
+└── startup.py                       # Optional Notepad++ boot hook
+```

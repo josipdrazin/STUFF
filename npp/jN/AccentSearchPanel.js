@@ -443,7 +443,7 @@ TemplateDockablePanel.prototype.toggleVisibility = function() {
 		'ğ':'g','ġ':'g','ģ':'g',
 		'ĥ':'h','ħ':'h',
 		'ì':'i','í':'i','î':'i','ï':'i','ĩ':'i','ī':'i','į':'i','ı':'i',
-		'ĵ':'j',Árvíztűrő tükörfúrógép
+		'ĵ':'j',
 		'ķ':'k',
 		'ĺ':'l','ļ':'l','ľ':'l','ł':'l',
 		'ñ':'n','ń':'n','ņ':'n','ň':'n',
